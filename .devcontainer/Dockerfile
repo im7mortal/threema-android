@@ -22,15 +22,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN mkdir -p ${ANDROID_SDK_ROOT}/cmdline-tools \
  && cd ${ANDROID_SDK_ROOT}/cmdline-tools \
- && wget -q https://dl.google.com/android/repository/commandlinetools-linux-6609375_latest.zip \
- && unzip -q commandlinetools-linux-6609375_latest.zip \
- && rm commandlinetools-linux-6609375_latest.zip
+ && wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+ && unzip -q commandlinetools-linux-13114758_latest.zip \
+ && rm commandlinetools-linux-13114758_latest.zip \
+ && mv cmdline-tools latest
 
-RUN yes Y | ${ANDROID_SDK_ROOT}/cmdline-tools/tools/bin/sdkmanager --licenses
-RUN ${ANDROID_SDK_ROOT}/cmdline-tools/tools/bin/sdkmanager --install \
-    "tools" \
+RUN yes Y | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses
+RUN ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install \
     "platform-tools" \
-    "platforms;android-36" \
+    "platforms;android-37.0" \
     "ndk;28.2.13676358" \
     "build-tools;35.0.0" \
     "emulator"
@@ -50,11 +50,11 @@ RUN printf '%s\n' \
  && chmod 0440 /etc/sudoers.d/adb
 
 USER vscode
-RUN curl -fsSL https://sh.rustup.rs | bash -s -- -y --profile minimal --default-toolchain 1.95 \
+RUN curl -fsSL https://sh.rustup.rs | bash -s -- -y --profile minimal --default-toolchain 1.99 \
  && /home/vscode/.cargo/bin/rustup target add \
     x86_64-linux-android \
     i686-linux-android \
     armv7-linux-androideabi \
     aarch64-linux-android
 
-ENV PATH=/home/vscode/.cargo/bin:/usr/local/bin:${ANDROID_SDK_ROOT}/cmdline-tools/tools/bin:${ANDROID_SDK_ROOT}/platform-tools:${PATH}
+ENV PATH=/home/vscode/.cargo/bin:/usr/local/bin:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools:${PATH}
