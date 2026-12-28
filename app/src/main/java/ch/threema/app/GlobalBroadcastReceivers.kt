@@ -10,12 +10,13 @@ import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.getSystemService
 import ch.threema.app.backuprestore.csv.BackupService
-import ch.threema.app.di.injectNullableNonBinding
 import ch.threema.app.receivers.ConnectivityChangeReceiver
 import ch.threema.app.restrictions.AppRestrictionService
 import ch.threema.app.services.LifetimeService
+import ch.threema.app.startup.AppStartupMonitor
 import ch.threema.app.utils.ConfigUtils
 import ch.threema.base.utils.getThreemaLogger
+import ch.threema.localcrypto.MasterKeyProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,10 +27,13 @@ private val logger = getThreemaLogger("GlobalBroadcastReceivers")
 
 object GlobalBroadcastReceivers : KoinComponent {
 
+    private val appStartupMonitor: AppStartupMonitor by inject()
     private val globalAppState: GlobalAppState by inject()
     private val appRestrictionService: AppRestrictionService by inject()
+    private val lifetimeService: LifetimeService by inject()
+    private val masterKeyProvider: MasterKeyProvider by inject()
+
     private val coroutineScope = CoroutineScope(Dispatchers.IO)
-    private val lifetimeService: LifetimeService? by injectNullableNonBinding()
 
     @JvmStatic
     fun registerBroadcastReceivers(context: Context) {
@@ -57,8 +61,11 @@ object GlobalBroadcastReceivers : KoinComponent {
                     if (powerManager.isDeviceIdleMode) {
                         logger.info("*** Device going to deep sleep")
                         coroutineScope.launch {
+                            if (!appStartupMonitor.isReady()) {
+                                return@launch
+                            }
                             try {
-                                lifetimeService?.pause()
+                                lifetimeService.pause()
                             } catch (e: Exception) {
                                 logger.error("Exception while pausing connection", e)
                             }
@@ -70,8 +77,11 @@ object GlobalBroadcastReceivers : KoinComponent {
                     } else {
                         logger.info("*** Device waking up")
                         coroutineScope.launch {
+                            if (!appStartupMonitor.isReady()) {
+                                return@launch
+                            }
                             try {
-                                lifetimeService?.unpause()
+                                lifetimeService.unpause()
                             } catch (e: Exception) {
                                 logger.error("Exception while unpausing connection", e)
                             }
@@ -114,6 +124,10 @@ object GlobalBroadcastReceivers : KoinComponent {
             context.registerReceiver(
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
+                        if (masterKeyProvider.isLocked()) {
+                            logger.info("Restrictions have changed, but master key is locked, skipping reload")
+                            return
+                        }
                         logger.info("Restrictions have changed. Updating restrictions")
                         appRestrictionService.reload()
                     }

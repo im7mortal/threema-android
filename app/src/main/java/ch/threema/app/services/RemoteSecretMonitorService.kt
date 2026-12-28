@@ -1,5 +1,6 @@
 package ch.threema.app.services
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,6 +31,7 @@ import ch.threema.common.DispatcherProvider
 import ch.threema.localcrypto.MasterKeyManager
 import ch.threema.localcrypto.exceptions.BlockedByAdminException
 import ch.threema.localcrypto.exceptions.RemoteSecretMonitorException
+import ch.threema.logging.logAndReportError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -52,13 +54,23 @@ class RemoteSecretMonitorService : LifecycleService(), KoinComponent {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         logger.debug("onStartCommand")
         super.onStartCommand(intent, flags, startId)
-        createNotificationChannel()
-        ServiceCompat.startForeground(
-            this,
-            NotificationIDs.REMOTE_SECRET_ACTIVE_NOTIFICATION_ID,
-            createNotification(),
-            FG_SERVICE_TYPE,
-        )
+        try {
+            createNotificationChannel()
+            ServiceCompat.startForeground(
+                this,
+                NotificationIDs.REMOTE_SECRET_ACTIVE_NOTIFICATION_ID,
+                createNotification(),
+                FG_SERVICE_TYPE,
+            )
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                logger.warn("Not allowed to start remote secret monitor service")
+            } else {
+                logger.logAndReportError("Failed to start remote secret monitor service", e)
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (monitoringJob == null) {
             monitoringJob = startMonitoringRemoteSecret()
         }

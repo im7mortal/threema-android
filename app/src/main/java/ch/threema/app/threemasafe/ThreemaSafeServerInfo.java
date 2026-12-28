@@ -176,11 +176,10 @@ public class ThreemaSafeServerInfo {
         }
         try {
             return serviceManager
-                .getServerAddressProviderService()
                 .getServerAddressProvider()
                 .getSafeServerUrl()
                 .replace(SAFE_URL_PREFIX, "");
-        } catch (ThreemaException e) {
+        } catch (Exception e) {
             logger.error("Could not get default safe server name", e);
             return "";
         }

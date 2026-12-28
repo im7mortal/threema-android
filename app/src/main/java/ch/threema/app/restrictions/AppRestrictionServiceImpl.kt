@@ -6,7 +6,7 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
 import ch.threema.app.R
-import ch.threema.app.di.injectNullableNonBinding
+import ch.threema.app.di.injectNonBinding
 import ch.threema.app.services.license.LicenseService
 import ch.threema.app.services.license.LicenseServiceUser
 import ch.threema.app.work.LegacyWorkPropertiesUpdater
@@ -24,11 +24,11 @@ private val logger = getThreemaLogger("AppRestrictionServiceImpl")
 class AppRestrictionServiceImpl(
     private val appContext: Context,
     private val mdmSettingsStore: MdmSettingsStore,
+    private val licenseService: LicenseService<*>,
     private val applyAppRestrictionsWorkerScheduler: ApplyAppRestrictionsWorker.Scheduler,
     private val getExternalMdmParameters: () -> Bundle,
 ) : AppRestrictionService, KoinComponent {
-    private val licenseService: LicenseService<*>? by injectNullableNonBinding()
-    private val legacyWorkPropertiesUpdater: LegacyWorkPropertiesUpdater? by injectNullableNonBinding()
+    private val legacyWorkPropertiesUpdater: LegacyWorkPropertiesUpdater by injectNonBinding()
 
     override var appRestrictions: Bundle? = null
         private set
@@ -159,11 +159,6 @@ class AppRestrictionServiceImpl(
             return
         }
 
-        val licenseService = licenseService
-            ?: run {
-                logger.error("User license service not available")
-                return
-            }
         if (licenseService !is LicenseServiceUser) {
             logger.error("License service is of wrong type: {}", licenseService.javaClass)
             return
@@ -174,7 +169,7 @@ class AppRestrictionServiceImpl(
         if (mergedCredentials != null && mergedCredentials != currentCredentials) {
             logger.info("Update changed work credentials")
             licenseService.saveCredentials(mergedCredentials)
-            legacyWorkPropertiesUpdater?.runAsynchronously()
+            legacyWorkPropertiesUpdater.runAsynchronously()
         }
     }
 
